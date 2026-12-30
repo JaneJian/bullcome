@@ -47,9 +47,9 @@ def fetch_etf_daily(symbol: str) -> pd.DataFrame:
 
 
 def add_indicators(df: pd.DataFrame) -> pd.DataFrame:
-    """均线 / KDJ(9,3,3) / MACD(12,26,9) / 5 日均量。"""
+    """均线 / KDJ(9,3,3) / MACD(12,26,9) / BOLL / RSI / BIAS / OBV / 5 日均量。"""
     out = df.copy()
-    for n in (5, 20, 60):
+    for n in (5, 10, 20, 30, 60):
         out[f"ma{n}"] = out["close"].rolling(n).mean()
 
     low_n = out["low"].rolling(9, min_periods=1).min()
@@ -66,8 +66,40 @@ def add_indicators(df: pd.DataFrame) -> pd.DataFrame:
     out["dea"] = out["dif"].ewm(span=9, adjust=False).mean()
     out["macd"] = 2 * (out["dif"] - out["dea"])
 
+    mid = out["close"].rolling(20).mean()
+    std = out["close"].rolling(20).std()
+    out["boll_mid"], out["boll_up"], out["boll_low"] = mid, mid + 2 * std, mid - 2 * std
+
+    diff = out["close"].diff()
+    for n in (6, 12, 24):
+        up = diff.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean()
+        dn = (-diff.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
+        out[f"rsi{n}"] = 100 * up / (up + dn).replace(0, np.nan)
+        ma_n = out["close"].rolling(n).mean()
+        out[f"bias{n}"] = (out["close"] - ma_n) / ma_n * 100
+
+    out["obv"] = (np.sign(out["close"].diff()).fillna(0) * out["volume"]).cumsum()
     out["vol_ma5"] = out["volume"].rolling(5).mean().shift(1)
     return out
+
+
+def events(df: pd.DataFrame) -> list[dict]:
+    """破位/站回 MA20、KDJ/MACD 金叉死叉 → 看板标记点。"""
+    ev = []
+
+    def mark(mask, panel, kind, text):
+        for d in df.index[mask.fillna(False)]:
+            ev.append({"date": str(d.date()), "panel": panel, "kind": kind, "text": text})
+
+    mark((df["close"].shift(1) > df["ma20"].shift(1)) & (df["close"] <= df["ma20"]),
+         "price", "break", "破位")
+    mark((df["close"].shift(1) <= df["ma20"].shift(1)) & (df["close"] > df["ma20"]),
+         "price", "back", "站回")
+    mark((df["k"].shift(1) >= df["d"].shift(1)) & (df["k"] < df["d"]), "kdj", "dead", "KDJ死叉")
+    mark((df["k"].shift(1) <= df["d"].shift(1)) & (df["k"] > df["d"]), "kdj", "gold", "KDJ金叉")
+    mark((df["dif"].shift(1) >= df["dea"].shift(1)) & (df["dif"] < df["dea"]), "macd", "dead", "MACD死叉")
+    mark((df["dif"].shift(1) <= df["dea"].shift(1)) & (df["dif"] > df["dea"]), "macd", "gold", "MACD金叉")
+    return ev
 
 
 def cross_state(a: pd.Series, b: pd.Series, lookback: int = 3) -> tuple[bool, bool]:

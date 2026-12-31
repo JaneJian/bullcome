@@ -93,14 +93,14 @@ HTML_TEMPLATE = """<!doctype html>
 <meta charset="utf-8">
 <title>bullcome 看板</title>
 <style>
- body{margin:0;background:#14161a;color:#ddd;font:13px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+ body{margin:0;background:#0f1216;color:#d1d4dc;font:13px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
       display:flex;flex-direction:column;height:100vh;overflow:hidden}
- header{flex:0 0 auto;display:flex;gap:10px;align-items:center;padding:8px 12px;background:#1c1f26;flex-wrap:wrap}
+ header{flex:0 0 auto;display:flex;gap:10px;align-items:center;padding:8px 12px;background:#161b22;flex-wrap:wrap}
  header a{color:#6cf;text-decoration:none}
  header a:hover{text-decoration:underline}
  .badge{padding:2px 10px;border-radius:10px;background:#2d3340;color:#ffd479}
  button{background:#2d3340;color:#ddd;border:0;border-radius:6px;padding:4px 12px;cursor:pointer}
- #sum{flex:0 0 auto;padding:6px 14px;background:#181b21;color:#aab;white-space:pre-wrap;border-top:1px solid #262a33}
+ #sum{flex:0 0 auto;padding:6px 14px;background:#161b22;color:#9aa0a6;white-space:pre-wrap;border-top:1px solid #1f2430}
  #chart{flex:1 1 auto;min-height:420px;width:100%}
 </style>
 </head>
@@ -133,31 +133,45 @@ function summary(d){
 
 function option(d){
   const startPct = Math.max(0, (1 - 120 / d.dates.length) * 100);  // 默认只看最近 120 个交易日
+  const n = d.dates.length - 1;
+  const fmtBig = v => {
+    const a = Math.abs(v), s = v < 0 ? '-' : '';
+    return a >= 1e8 ? s + (a / 1e8).toFixed(1) + '亿' : Math.round(a / 1e4) + '万';
+  };
+  const gridStyle = {left:10, right:64, backgroundColor:'#161b22'};
   const grids = [
-    {left:64, right:16, top:'3%',  height:'32%'},
-    {left:64, right:16, top:'38%', height:'9%'},
-    {left:64, right:16, top:'49%', height:'9%'},
-    {left:64, right:16, top:'60%', height:'9%'},
-    {left:64, right:16, top:'71%', height:'8%'},
-    {left:64, right:16, top:'80%', height:'8%'},
-    {left:64, right:16, top:'89%', height:'7%'},
+    {...gridStyle, top:'2%',  height:'20%'},   // 主图
+    {...gridStyle, top:'25%', height:'7%'},    // 成交量
+    {...gridStyle, top:'35%', height:'8%'},    // MACD
+    {...gridStyle, top:'46%', height:'8%'},    // KDJ
+    {...gridStyle, top:'57%', height:'7%'},    // RSI
+    {...gridStyle, top:'67%', height:'7%'},    // BIAS
+    {...gridStyle, top:'77%', height:'7%'},    // OBV
+  ];
+  // TradingView 式面板标题:左上角标名字 + 当前值
+  const title = [
+    {text:'K线 · MA5/10/20/30/60 · BOLL', left:16, top:'2.6%', textStyle:{color:'#d1d4dc', fontSize:12, fontWeight:600}},
+    {text:'成交量', left:16, top:'25.6%', textStyle:{color:'#d1d4dc', fontSize:12, fontWeight:600}},
+    {text:`MACD(12,26,9)  DIF ${d.dif[n]}  DEA ${d.dea[n]}  BAR ${d.macd[n]}`, left:16, top:'35.6%', textStyle:{color:'#f7d774', fontSize:12, fontWeight:600}},
+    {text:`KDJ(9,3,3)  K ${d.k[n]}  D ${d.d[n]}  J ${d.j[n]}`, left:16, top:'46.6%', textStyle:{color:'#ff7eb6', fontSize:12, fontWeight:600}},
+    {text:'RSI(6,12,24)', left:16, top:'57.6%', textStyle:{color:'#b48cff', fontSize:12, fontWeight:600}},
+    {text:'BIAS(6,12,24)', left:16, top:'67.6%', textStyle:{color:'#7ec8ff', fontSize:12, fontWeight:600}},
+    {text:'OBV', left:16, top:'77.6%', textStyle:{color:'#3aa76d', fontSize:12, fontWeight:600}},
   ];
   const xAxis = grids.map((g, i) => ({
     type:'category', gridIndex:i, data:d.dates, boundaryGap:false,
-    axisLabel:{show:i === 6, color:'#889'}, axisLine:{show:i === 6}, splitLine:{show:false},
+    axisLabel:{show:i === 6, color:'#787b86'},
+    axisLine:{show:i === 6, lineStyle:{color:'#2a2e39'}},
+    splitLine:{show:false},
+    axisPointer:{label:{show:i === 6}},   // 日期只钉在底部时间轴一处
   }));
-  const yAxis = [
-    {gridIndex:0, scale:true},
-    {gridIndex:1, axisLabel:{formatter:v => v >= 1e8 ? (v / 1e8) + '亿' : v >= 1e4 ? Math.round(v / 1e4) + '万' : v}},
-    {gridIndex:2, scale:true},
-    {gridIndex:3, scale:true},
-    {gridIndex:4, min:0, max:100},
-    {gridIndex:5, scale:true},
-    {gridIndex:6, scale:true, axisLabel:{formatter:v => {
-      const a = Math.abs(v), s = v < 0 ? '-' : '';
-      return a >= 1e8 ? s + (a / 1e8).toFixed(1) + '亿' : Math.round(a / 1e4) + '万';
-    }}},
-  ];
+  const yAxis = grids.map((g, i) => ({
+    gridIndex:i, position:'right',
+    scale:i !== 4,
+    min:i === 4 ? 0 : undefined, max:i === 4 ? 100 : undefined,
+    axisLabel:{color:'#787b86', formatter:(i === 1 || i === 6) ? fmtBig : undefined},
+    splitLine:{show:i !== 1, lineStyle:{color:'#1f2430'}},
+  }));
   const series = [
     {name:'K', type:'candlestick', xAxisIndex:0, yAxisIndex:0, data:d.candles,
      itemStyle:{color:UP, color0:DOWN, borderColor:UP, borderColor0:DOWN}},
@@ -210,8 +224,9 @@ function option(d){
 
   return {
     animation:false,
-    tooltip:{trigger:'axis', axisPointer:{type:'cross'}, backgroundColor:'#1c1f26',
-             borderColor:'#333', textStyle:{color:'#ddd', fontSize:11}},
+    title,
+    tooltip:{trigger:'axis', axisPointer:{type:'cross'}, backgroundColor:'#1c2028',
+             borderColor:'#2a2e39', textStyle:{color:'#d1d4dc', fontSize:11}},
     axisPointer:{link:[{xAxisIndex:[0,1,2,3,4,5,6]}]},
     dataZoom:[
       {type:'inside', xAxisIndex:[0,1,2,3,4,5,6], start:startPct},
@@ -224,7 +239,7 @@ function option(d){
 function render(){ chart.setOption(option(DATA), true); summary(DATA); }
 async function refresh(){
   try{
-    const r = await fetch('/data.json?s=' + DATA.symbol);
+    const r = await fetch('/data.json?s=' + DATA.symbol + '&fresh=1');
     if(r.ok){ DATA = await r.json(); render(); }
   }catch(e){}
 }
@@ -240,11 +255,13 @@ window.addEventListener('resize', () => chart.resize());
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
-        sym = parse_qs(u.query).get("s", [None])[0]
+        q = parse_qs(u.query)
+        sym = q.get("s", [None])[0]
         if sym not in WATCHLIST:
             sym = next(iter(WATCHLIST))
+        fresh = q.get("fresh", ["0"])[0] == "1"
         ent = CACHE.get(sym)
-        if ent is None or time.time() - ent[0] > TTL:
+        if fresh or ent is None or time.time() - ent[0] > TTL:
             ent = (time.time(), json.dumps(snapshot(sym), ensure_ascii=False))
             CACHE[sym] = ent
         if u.path == "/data.json":

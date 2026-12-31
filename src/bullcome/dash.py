@@ -137,7 +137,7 @@ function summary(d){
     s.alerts.map(a => '  ' + a).join('\\n') + '\\n' +
     s.sizing.map(a => '  ' + a).join('\\n') + '\\n' +
     s.actions.map(a => '  ' + a).join('\\n') + '\\n' +
-    '标记: 📍红=破位钉  ▲绿=站回MA20 / 金叉  ▲橙=死叉';
+    '标记: 主图 📍破位 ▲站回MA20 | KDJ ◆金叉 ◆死叉 | MACD ●金叉 ●死叉';
 }
 
 function option(d){
@@ -163,10 +163,10 @@ function option(d){
                 o:{color:'#ff9f43', fontSize:11, fontWeight:600},
                 r:{color:'#ff4d4f', fontSize:11, fontWeight:600}};
   const title = [
-    {text:'{t|K线 · MA5/10/20/30/60 · BOLL} {r|●破位} {g|▲站回}', left:16, top:'2.6%', textStyle:{rich}},
+    {text:'{t|K线 · MA5/10/20/30/60 · BOLL} {r|📍破位} {g|▲站回}', left:16, top:'2.6%', textStyle:{rich}},
     {text:'{t|成交量}', left:16, top:'25.6%', textStyle:{rich}},
-    {text:`{t|MACD(12,26,9)  DIF ${d.dif[n]}  DEA ${d.dea[n]}  BAR ${d.macd[n]}} {g|▲金叉} {o|▲死叉}`, left:16, top:'35.6%', textStyle:{rich}},
-    {text:`{t|KDJ(9,3,3)  K ${d.k[n]}  D ${d.d[n]}  J ${d.j[n]}} {g|▲金叉} {o|▲死叉}`, left:16, top:'46.6%', textStyle:{rich}},
+    {text:`{t|MACD(12,26,9)  DIF ${d.dif[n]}  DEA ${d.dea[n]}  BAR ${d.macd[n]}} {g|●金叉} {o|●死叉}`, left:16, top:'35.6%', textStyle:{rich}},
+    {text:`{t|KDJ(9,3,3)  K ${d.k[n]}  D ${d.d[n]}  J ${d.j[n]}} {g|◆金叉} {o|◆死叉}`, left:16, top:'46.6%', textStyle:{rich}},
     {text:'{t|RSI(6,12,24)}', left:16, top:'57.6%', textStyle:{rich}},
     {text:'{t|BIAS(6,12,24)}', left:16, top:'67.6%', textStyle:{rich}},
     {text:'{t|OBV}', left:16, top:'77.6%', textStyle:{rich}},
@@ -241,10 +241,10 @@ function option(d){
   };
   series.push(pin('price', i => d.candles[i][2] * 0.985, 'pin', '#ff4d4f', '破位'));
   series.push(pin('price', i => d.candles[i][3] * 1.015, 'triangle', '#2ecc71', '站回'));
-  series.push(pin('kdj',  i => d.k[i], 'triangle', '#2ecc71', 'KDJ金叉', [0, -9]));
-  series.push(pin('kdj',  i => d.d[i], 'triangle', '#ff9f43', 'KDJ死叉', [0, 9]));
-  series.push(pin('macd', i => d.dif[i], 'triangle', '#2ecc71', 'MACD金叉', [0, -9]));
-  series.push(pin('macd', i => d.dif[i], 'triangle', '#ff9f43', 'MACD死叉', [0, 9]));
+  series.push(pin('kdj',  i => d.k[i], 'diamond', '#2ecc71', 'KDJ金叉', [0, -9]));
+  series.push(pin('kdj',  i => d.d[i], 'diamond', '#ff9f43', 'KDJ死叉', [0, 9]));
+  series.push(pin('macd', i => d.dif[i], 'circle', '#2ecc71', 'MACD金叉', [0, -9]));
+  series.push(pin('macd', i => d.dif[i], 'circle', '#ff9f43', 'MACD死叉', [0, 9]));
 
   return {
     animation:false,

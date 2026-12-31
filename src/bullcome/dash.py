@@ -21,6 +21,7 @@ from bullcome.watch import (
     events,
     etf_state,
     forward_prob,
+    next_day_forecast,
     sizing_lines,
 )
 
@@ -60,6 +61,7 @@ def snapshot(symbol: str) -> dict:
         "bias6": _r(df["bias6"], 2), "bias12": _r(df["bias12"], 2), "bias24": _r(df["bias24"], 2),
         "obv": _r(df["obv"], 0),
         "events": events(df),
+        "forecast": next_day_forecast(df),
         "summary": {
             "mode": st["mode"],
             "close": st["close"],
@@ -122,13 +124,20 @@ const UP = '#e05555', DOWN = '#3aa76d';
 
 function summary(d){
   const s = d.summary;
+  const f = d.forecast;
   document.getElementById('mode').textContent =
     d.symbol + ' ' + d.summary.mode + ' 收盘 ' + s.close + ' (' + s.chg + '%)';
+  const pct = x => (x * 100).toFixed(2) + '%';
   document.getElementById('sum').textContent =
     '概率(历史同态): ' + s.prob + '\\n' +
+    (f ? '下一交易日: 涨 P=' + (f.p_up * 100).toFixed(0) + '% 均 ' + pct(f.avg_up) +
+         ' | 跌 P=' + (f.p_down * 100).toFixed(0) + '% 均 ' + pct(f.avg_down) +
+         ' | 四分位 [' + pct(f.q25) + ', ' + pct(f.q75) + '] N=' + f.n
+       : '下一交易日: 该状态历史样本不足') + '\\n' +
     s.alerts.map(a => '  ' + a).join('\\n') + '\\n' +
     s.sizing.map(a => '  ' + a).join('\\n') + '\\n' +
-    s.actions.map(a => '  ' + a).join('\\n');
+    s.actions.map(a => '  ' + a).join('\\n') + '\\n' +
+    '标记: 📍红=破位钉  ▲绿=站回MA20 / 金叉  ▲橙=死叉';
 }
 
 function option(d){
@@ -148,16 +157,31 @@ function option(d){
     {...gridStyle, top:'67%', height:'7%'},    // BIAS
     {...gridStyle, top:'77%', height:'7%'},    // OBV
   ];
-  // TradingView 式面板标题:左上角标名字 + 当前值
+  // TradingView 式面板标题:左上角标名字 + 当前值 + 标记图例
+  const rich = {t:{color:'#d1d4dc', fontSize:12, fontWeight:600},
+                g:{color:'#2ecc71', fontSize:11, fontWeight:600},
+                o:{color:'#ff9f43', fontSize:11, fontWeight:600},
+                r:{color:'#ff4d4f', fontSize:11, fontWeight:600}};
   const title = [
-    {text:'K线 · MA5/10/20/30/60 · BOLL', left:16, top:'2.6%', textStyle:{color:'#d1d4dc', fontSize:12, fontWeight:600}},
-    {text:'成交量', left:16, top:'25.6%', textStyle:{color:'#d1d4dc', fontSize:12, fontWeight:600}},
-    {text:`MACD(12,26,9)  DIF ${d.dif[n]}  DEA ${d.dea[n]}  BAR ${d.macd[n]}`, left:16, top:'35.6%', textStyle:{color:'#f7d774', fontSize:12, fontWeight:600}},
-    {text:`KDJ(9,3,3)  K ${d.k[n]}  D ${d.d[n]}  J ${d.j[n]}`, left:16, top:'46.6%', textStyle:{color:'#ff7eb6', fontSize:12, fontWeight:600}},
-    {text:'RSI(6,12,24)', left:16, top:'57.6%', textStyle:{color:'#b48cff', fontSize:12, fontWeight:600}},
-    {text:'BIAS(6,12,24)', left:16, top:'67.6%', textStyle:{color:'#7ec8ff', fontSize:12, fontWeight:600}},
-    {text:'OBV', left:16, top:'77.6%', textStyle:{color:'#3aa76d', fontSize:12, fontWeight:600}},
+    {text:'{t|K线 · MA5/10/20/30/60 · BOLL} {r|●破位} {g|▲站回}', left:16, top:'2.6%', textStyle:{rich}},
+    {text:'{t|成交量}', left:16, top:'25.6%', textStyle:{rich}},
+    {text:`{t|MACD(12,26,9)  DIF ${d.dif[n]}  DEA ${d.dea[n]}  BAR ${d.macd[n]}} {g|▲金叉} {o|▲死叉}`, left:16, top:'35.6%', textStyle:{rich}},
+    {text:`{t|KDJ(9,3,3)  K ${d.k[n]}  D ${d.d[n]}  J ${d.j[n]}} {g|▲金叉} {o|▲死叉}`, left:16, top:'46.6%', textStyle:{rich}},
+    {text:'{t|RSI(6,12,24)}', left:16, top:'57.6%', textStyle:{rich}},
+    {text:'{t|BIAS(6,12,24)}', left:16, top:'67.6%', textStyle:{rich}},
+    {text:'{t|OBV}', left:16, top:'77.6%', textStyle:{rich}},
   ];
+  // 图上的提醒框:下一交易日预测(主图右上角)
+  const graphic = d.forecast ? [{
+    type:'text', right:76, top:'3%',
+    style:{
+      text:'下一交易日\\n涨 P=' + (d.forecast.p_up * 100).toFixed(0) + '%  均 +' + (d.forecast.avg_up * 100).toFixed(2) + '%' +
+           '\\n跌 P=' + (d.forecast.p_down * 100).toFixed(0) + '%  均 ' + (d.forecast.avg_down * 100).toFixed(2) + '%' +
+           '\\n四分位 [' + (d.forecast.q25 * 100).toFixed(2) + '%, ' + (d.forecast.q75 * 100).toFixed(2) + '%]  N=' + d.forecast.n,
+      fill:'#ffd479', fontSize:11, lineHeight:17, align:'right',
+      backgroundColor:'#161b22', borderColor:'#2a2e39', borderWidth:1, borderRadius:4, padding:[6, 8],
+    },
+  }] : [];
   const xAxis = grids.map((g, i) => ({
     type:'category', gridIndex:i, data:d.dates, boundaryGap:false,
     axisLabel:{show:i === 6, color:'#787b86'},
@@ -228,6 +252,7 @@ function option(d){
     tooltip:{trigger:'axis', axisPointer:{type:'cross'}, backgroundColor:'#1c2028',
              borderColor:'#2a2e39', textStyle:{color:'#d1d4dc', fontSize:11}},
     axisPointer:{link:[{xAxisIndex:[0,1,2,3,4,5,6]}]},
+    graphic,
     dataZoom:[
       {type:'inside', xAxisIndex:[0,1,2,3,4,5,6], start:startPct},
       {type:'slider', xAxisIndex:[0,1,2,3,4,5,6], bottom:2, height:12, borderColor:'#333', start:startPct},

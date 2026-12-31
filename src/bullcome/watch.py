@@ -83,6 +83,38 @@ def add_indicators(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def next_day_forecast(df: pd.DataFrame) -> dict | None:
+    """预测下一交易日:按历史同态频率给涨跌概率与幅度。
+
+    状态键 = 站上MA20 + K>D + DIF>DEA + 量桶(缩/平/放);
+    样本不足 40 时退一档(去掉量桶)再试。
+    """
+    volb = pd.cut(df["volume"] / df["vol_ma5"], [0, 0.7, 1.5, np.inf], labels=["s", "n", "l"])
+    key = (
+        df["close"].gt(df["ma20"]).astype(int).astype(str)
+        + (df["k"] > df["d"]).astype(int).astype(str)
+        + (df["dif"] > df["dea"]).astype(int).astype(str)
+        + volb.astype(str)
+    )
+    fwd = (df["close"].shift(-1) / df["close"] - 1).dropna()
+    kk = key.reindex(fwd.index)
+    cur = key.iloc[-1]
+    for target, keys in ((cur, kk), (cur[:3], kk.str[:3])):
+        sub = fwd[keys == target]
+        if len(sub) >= 40:
+            up, dn = sub[sub > 0], sub[sub <= 0]
+            return {
+                "p_up": round(float((sub > 0).mean()), 3),
+                "p_down": round(float((sub <= 0).mean()), 3),
+                "avg_up": round(float(up.mean()), 4) if len(up) else None,
+                "avg_down": round(float(dn.mean()), 4) if len(dn) else None,
+                "q25": round(float(sub.quantile(0.25)), 4),
+                "q75": round(float(sub.quantile(0.75)), 4),
+                "n": int(len(sub)),
+            }
+    return None
+
+
 def events(df: pd.DataFrame) -> list[dict]:
     """破位/站回 MA20、KDJ/MACD 金叉死叉 → 看板标记点。"""
     ev = []
